@@ -1,260 +1,3 @@
-// ==========================================
-// LocalStorage Database Mock API (No Backend Required)
-// ==========================================
-const DB_KEY = 'panda_center_db';
-
-const defaultData = {
-    students: [
-        { id: 'ST-001', name: 'علي حسن', email: 'ali@test.com', course: 'دورة بايثون', date: '15 مايو 2024', class_id: null, total: '250000 دينار', paid: '250000 دينار', balance: '0 دينار', status: 'مستمر', statusCode: 'active' }
-    ],
-    recentStudents: [
-        { name: 'علي حسن', course: 'دورة بايثون', date: '15 مايو 2024', status: 'مستمر', statusCode: 'active' }
-    ],
-    roles: [
-        { name: 'مدير النظام', email: 'admin@panda.com', password: 'admin', role: 'مدير النظام', roleCode: 'admin', statusCode: 'active', date: '' },
-        { name: 'معلم تجريبي', email: 'teacher@panda.com', password: 'admin', role: 'معلم', roleCode: 'teacher', statusCode: 'active', date: '' },
-        { name: 'ولي أمر تجريبي', email: 'parent@panda.com', password: 'admin', role: 'ولي أمر', roleCode: 'parent', statusCode: 'active', date: '' },
-        { name: 'محاسب تجريبي', email: 'accountant@panda.com', password: 'admin', role: 'محاسب', roleCode: 'accountant', statusCode: 'active', date: '' }
-    ],
-    instructors: [
-        { id: 'Inst-1', name: 'أحمد علي', spec: 'برمجة', phone: '07701234567', courses: 0, rating: 5.0, img: '' },
-        { id: 'Inst-2', name: 'سارة محمد', spec: 'تصميم', phone: '07807654321', courses: 0, rating: 5.0, img: '' }
-    ],
-    courses: [
-        { id: 'Crs-1', title: 'دورة بايثون', subject: 'برمجة', instructor: 'أحمد علي', duration: '8 أسابيع', students: '1', capacity: 30, img: '' },
-        { id: 'Crs-2', title: 'دورة فوتوشوب', subject: 'تصميم', instructor: 'سارة محمد', duration: '4 أسابيع', students: '0', capacity: 30, img: '' }
-    ],
-    subjects: [
-        { id: 'Sub-1', name: 'برمجة', desc: 'مواد البرمجة وتطوير الويب' },
-        { id: 'Sub-2', name: 'تصميم', desc: 'مواد التصميم الجرافيكي' }
-    ],
-    accounting: [],
-    notifications: [],
-    settings: {
-        instituteName: 'مركز الباندا',
-        phone: '0780309849',
-        currency: 'IQD',
-        logo: '',
-        maxStudentsPerCourse: 30
-    },
-    attendance: []
-};
-
-function getLocalDB() {
-    const data = localStorage.getItem(DB_KEY);
-    if (!data) {
-        localStorage.setItem(DB_KEY, JSON.stringify(defaultData));
-        return defaultData;
-    }
-    return JSON.parse(data);
-}
-
-function saveLocalDB(data) {
-    localStorage.setItem(DB_KEY, JSON.stringify(data));
-}
-
-const originalFetch = window.fetch;
-window.fetch = async function(url, options) {
-    if (typeof url === 'string' && url.startsWith('/api/')) {
-        const db = getLocalDB();
-        const method = options?.method || 'GET';
-        let body = {};
-        if (options?.body) {
-            body = JSON.parse(options.body);
-        }
-
-        const createResponse = (data, status = 200) => {
-            return Promise.resolve({
-                ok: status >= 200 && status < 300,
-                status: status,
-                json: () => Promise.resolve(data)
-            });
-        };
-
-        if (url === '/api/login' && method === 'POST') {
-            const identifier = body.identifier || body.email;
-            const user = db.roles.find(u => u.email === identifier || u.name === identifier || u.roleCode === identifier);
-            if (user && user.password === body.password) {
-                const safeUser = { ...user };
-                delete safeUser.password;
-                return createResponse({ success: true, user: safeUser });
-            }
-            return createResponse({ error: "بيانات الدخول غير صحيحة" }, 401);
-        }
-
-        if (url === '/api/data' && method === 'GET') {
-            return createResponse(db);
-        }
-
-        if (url === '/api/students' && method === 'POST') {
-            if(!body.student.id) body.student.id = `Std-${Date.now()}`;
-            db.students.push(body.student);
-            if(body.recent) db.recentStudents.push(body.recent);
-            saveLocalDB(db);
-            return createResponse({ success: true });
-        }
-
-        if (url.match(/^\/api\/students\/(.+)$/)) {
-            const id = url.match(/^\/api\/students\/(.+)$/)[1];
-            if (method === 'PUT') {
-                const idx = db.students.findIndex(s => s.id === id);
-                if (idx > -1) db.students[idx] = { ...db.students[idx], ...body.student };
-            } else if (method === 'DELETE') {
-                db.students = db.students.filter(s => s.id !== id);
-            }
-            saveLocalDB(db);
-            return createResponse({ success: true });
-        }
-
-        if (url === '/api/roles' && method === 'POST') {
-            if (db.roles.find(r => r.email === body.email)) {
-                return createResponse({ error: "هذا البريد الإلكتروني مستخدم مسبقاً" }, 409);
-            }
-            db.roles.push(body);
-            saveLocalDB(db);
-            return createResponse({ success: true, roles: db.roles });
-        }
-
-        if (url.match(/^\/api\/roles\/(.+)$/)) {
-            const email = url.match(/^\/api\/roles\/(.+)$/)[1];
-            if (method === 'PUT') {
-                const idx = db.roles.findIndex(r => r.email === email);
-                if (idx > -1) db.roles[idx] = { ...db.roles[idx], ...body };
-            } else if (method === 'DELETE') {
-                db.roles = db.roles.filter(r => r.email !== email);
-            }
-            saveLocalDB(db);
-            return createResponse({ success: true, roles: db.roles });
-        }
-
-        if (url === '/api/update/instructors' && method === 'POST') {
-            if (Array.isArray(body)) {
-                db.instructors = body;
-            } else {
-                db.instructors.push(body);
-            }
-            saveLocalDB(db);
-            return createResponse({ success: true });
-        }
-
-        if (url.match(/^\/api\/instructors\/(.+)$/)) {
-            const id = url.match(/^\/api\/instructors\/(.+)$/)[1];
-            if (method === 'PUT') {
-                const idx = db.instructors.findIndex(i => i.id === id);
-                if (idx > -1) db.instructors[idx] = { ...db.instructors[idx], ...body };
-            } else if (method === 'DELETE') {
-                db.instructors = db.instructors.filter(i => i.id !== id);
-            }
-            saveLocalDB(db);
-            return createResponse({ success: true });
-        }
-
-        if (url === '/api/update/courses' && method === 'POST') {
-            if (Array.isArray(body)) {
-                db.courses = body;
-            } else {
-                db.courses.push(body);
-            }
-            saveLocalDB(db);
-            return createResponse({ success: true });
-        }
-
-        if (url.match(/^\/api\/courses\/(.+)$/)) {
-            const id = url.match(/^\/api\/courses\/(.+)$/)[1];
-            if (method === 'PUT') {
-                const idx = db.courses.findIndex(c => c.id === id);
-                if (idx > -1) db.courses[idx] = { ...db.courses[idx], ...body };
-            } else if (method === 'DELETE') {
-                db.courses = db.courses.filter(c => c.id !== id);
-            }
-            saveLocalDB(db);
-            return createResponse({ success: true });
-        }
-
-        if (url === '/api/update/subjects' && method === 'POST') {
-            if (Array.isArray(body)) {
-                db.subjects = body;
-            } else {
-                db.subjects.push(body);
-            }
-            saveLocalDB(db);
-            return createResponse({ success: true });
-        }
-
-        if (url.match(/^\/api\/subjects\/(.+)$/)) {
-            const id = url.match(/^\/api\/subjects\/(.+)$/)[1];
-            const subject = db.subjects.find(s => s.id === id);
-            if (method === 'PUT') {
-                if (subject && body.name && body.name !== subject.name) {
-                    db.courses.forEach(c => { if(c.subject === subject.name) c.subject = body.name; });
-                    db.instructors.forEach(i => { if(i.spec === subject.name) i.spec = body.name; });
-                }
-                const idx = db.subjects.findIndex(s => s.id === id);
-                if (idx > -1) db.subjects[idx] = { ...db.subjects[idx], ...body };
-            } else if (method === 'DELETE') {
-                const count = db.courses.filter(c => c.subject === subject?.name).length;
-                if (count > 0) return createResponse({ message: `لا يمكن الحذف لوجود دورات مرتبطة.` }, 409);
-                db.subjects = db.subjects.filter(s => s.id !== id);
-            }
-            saveLocalDB(db);
-            return createResponse({ success: true });
-        }
-
-        if (url === '/api/update/accounting' && method === 'POST') {
-            if (Array.isArray(body)) {
-                db.accounting = body;
-            } else {
-                db.accounting.push(body);
-            }
-            saveLocalDB(db);
-            return createResponse({ success: true });
-        }
-
-        if (url.match(/^\/api\/accounting\/(.+)$/)) {
-            const id = url.match(/^\/api\/accounting\/(.+)$/)[1];
-            if (method === 'PUT') {
-                const idx = db.accounting.findIndex(a => a.id === id);
-                if (idx > -1) db.accounting[idx] = { ...db.accounting[idx], ...body };
-            } else if (method === 'DELETE') {
-                db.accounting = db.accounting.filter(a => a.id !== id);
-            }
-            saveLocalDB(db);
-            return createResponse({ success: true });
-        }
-
-        if (url === '/api/update/notifications' && method === 'POST') {
-            if (Array.isArray(body)) {
-                db.notifications = body;
-            } else {
-                db.notifications.push(body);
-            }
-            saveLocalDB(db);
-            return createResponse({ success: true });
-        }
-
-        if (url === '/api/update/settings' && method === 'POST') {
-            db.settings = { ...db.settings, ...body };
-            saveLocalDB(db);
-            return createResponse({ success: true });
-        }
-
-        if (url === '/api/attendance' && method === 'POST') {
-            const existingIdx = db.attendance.findIndex(a => a.class_id === body.class_id && a.date === body.date);
-            if (existingIdx > -1) {
-                db.attendance[existingIdx] = body;
-            } else {
-                db.attendance.push(body);
-            }
-            saveLocalDB(db);
-            return createResponse({ success: true });
-        }
-
-        return createResponse({ error: 'Not found' }, 404);
-    }
-    
-    return originalFetch.apply(this, arguments);
-};
-
 // === Sidebar Toggle ===
 const sidebar = document.querySelector(".sidebar");
 const toggleBtn = document.querySelector("#toggle-btn");
@@ -930,7 +673,7 @@ function updateEnrollmentChart() {
     enrollmentChart.update();
 }
 
-const API_BASE = "/api";
+const API_BASE = "/api"; // التغيير هنا ليعمل على الإنترنت ومحلياً بدون مشاكل
 
 // Global UI Data Arrays
 let studentsData = [];
@@ -3858,3 +3601,54 @@ document.getElementById('addAccountingForm')?.addEventListener('submit', async (
         alert('تعذر الحفظ.');
     }
 });
+
+// ==========================================
+// Database Management (Export / Import)
+// ==========================================
+function exportDatabase() {
+    const data = localStorage.getItem(DB_KEY);
+    if (!data) {
+        alert("لا توجد بيانات لتصديرها.");
+        return;
+    }
+    
+    const blob = new Blob([data], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    
+    const date = new Intl.DateTimeFormat('en-GB', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).replace(/\//g, '-');
+    a.href = url;
+    a.download = `panda_database_${date}.json`; // اسم الملف الذي سيتم تحميله
+    
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
+
+function importDatabase(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const importedData = JSON.parse(e.target.result);
+            
+            // التأكد من أن الملف هو بالفعل قاعدة بيانات النظام
+            if (importedData && importedData.students && importedData.roles) {
+                if (confirm("تحذير: سيتم مسح البيانات الحالية واستبدالها بالبيانات المستوردة. هل أنت متأكد من رغبتك بالاستمرار؟")) {
+                    localStorage.setItem(DB_KEY, JSON.stringify(importedData));
+                    alert("تم استعادة قاعدة البيانات بنجاح! سيتم تحديث الصفحة لتطبيق التغييرات.");
+                    window.location.reload();
+                }
+            } else {
+                alert("ملف قاعدة البيانات غير صالح أو معطوب.");
+            }
+        } catch (err) {
+            alert("حدث خطأ أثناء قراءة الملف. يرجى التأكد من اختيار ملف JSON صحيح.");
+        }
+    };
+    reader.readAsText(file);
+    event.target.value = ''; // إعادة تعيين الحقل لتتمكن من اختيار نفس الملف مرة أخرى إن أردت
+}

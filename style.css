@@ -717,6 +717,85 @@ ul {
     color: var(--danger-color);
 }
 
+/* Financial Stat Cards */
+.finance-card {
+    background: var(--surface-color);
+    border-radius: 20px;
+    padding: 25px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.03);
+    position: relative;
+    overflow: hidden;
+    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    border: 1px solid var(--border-color);
+    z-index: 1;
+}
+
+.finance-card:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.08);
+}
+
+.finance-icon-wrapper {
+    width: 55px;
+    height: 55px;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    margin-bottom: 18px;
+}
+
+.finance-title {
+    font-size: 15px;
+    color: var(--text-muted);
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+.finance-value {
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--text-main);
+}
+
+.dark .finance-card {
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+
+.finance-card-gradient {
+    color: white;
+    border: none;
+}
+.finance-card-gradient .finance-title {
+    color: rgba(255, 255, 255, 0.85);
+}
+.finance-card-gradient .finance-value {
+    color: white;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+}
+.finance-card-gradient .finance-icon-wrapper {
+    background: rgba(255, 255, 255, 0.2);
+    color: white;
+    backdrop-filter: blur(5px);
+}
+.finance-bg-icon {
+    position: absolute;
+    left: -20px;
+    bottom: -20px;
+    font-size: 130px;
+    opacity: 0.1;
+    z-index: -1;
+    transform: rotate(-15deg);
+    transition: transform 0.4s ease;
+}
+.finance-card-gradient:hover .finance-bg-icon {
+    transform: rotate(0deg) scale(1.1);
+}
+
 /* Dashboard Layout */
 .dashboard-grid {
     display: grid;
